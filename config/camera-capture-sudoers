@@ -1,0 +1,4 @@
+# Allow pwz user to restart camera-stream.service without password
+# This is needed for the hourly capture script to recover from hangs
+pwz ALL=(ALL) NOPASSWD: /bin/systemctl restart camera-stream.service
+

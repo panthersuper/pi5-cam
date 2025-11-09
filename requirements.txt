@@ -1,0 +1,12 @@
+# Install with: pip install -r requirements.txt
+# Note: This project requires --system-site-packages venv for picamera2 access
+
+Flask>=3.0.0
+opencv-python>=4.8.0
+numpy>=1.24.0
+ultralytics>=8.0.0
+
+# These are available from system packages on Raspberry Pi OS:
+# - picamera2 (system package)
+# - Pillow (system package)
+

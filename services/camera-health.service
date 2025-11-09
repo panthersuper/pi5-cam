@@ -1,0 +1,13 @@
+[Unit]
+Description=Camera Streaming Health Check
+After=camera-stream.service
+
+[Service]
+Type=oneshot
+User=pwz
+Group=pwz
+ExecStart=/home/pwz/Documents/camera/scripts/health-check.sh
+
+# Allow the health check script to restart the camera service
+# This is safe because the script only restarts if health check fails
+

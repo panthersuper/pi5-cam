@@ -1,0 +1,15 @@
+[Unit]
+Description=Camera Streaming Health Check Timer
+Requires=camera-stream.service
+
+[Timer]
+# Run health check every 2 minutes
+OnBootSec=2min
+OnUnitActiveSec=2min
+
+# If the service is down, try to run the health check anyway
+Persistent=false
+
+[Install]
+WantedBy=timers.target
+

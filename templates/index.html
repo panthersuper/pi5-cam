@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Camera Stream - Motion Detection</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Raspberry Pi Camera Stream</h1>
+            <div class="header-info">
+                <span class="connection-count">Live Connections: <span id="count">0</span></span>
+                <a href="{{ url_for('logout') }}" class="btn btn-small">Logout</a>
+            </div>
+        </header>
+
+        <main>
+            <section class="video-section">
+                <h2>Live Camera Feed</h2>
+                <div class="video-container">
+                    <img src="{{ url_for('video_feed') }}" alt="Live Camera Feed" class="video-stream">
+                </div>
+            </section>
+
+            <section class="captures-section">
+                <h2>Motion Captures</h2>
+                <div class="captures-info">
+                    <p>Images are saved when motion is detected (10s cooldown)</p>
+                    <button onclick="refreshCaptures()" class="btn btn-small">Refresh</button>
+                </div>
+                <div id="captures-grid" class="captures-grid">
+                    <p class="loading">Loading captures...</p>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal for enlarged view -->
+    <div id="imageModal" class="modal">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeModal()">&times;</span>
+            <div class="modal-header">
+                <h3 id="modalTitle">Image Details</h3>
+                <div id="detectionInfo"></div>
+            </div>
+            <div class="modal-body">
+                <div class="image-container">
+                    <img id="modalImage" src="" alt="">
+                    <canvas id="detectionCanvas"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentModal = null;
+
+        // Update connection count
+        function updateConnectionCount() {
+            fetch('/connection_count')
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('count').textContent = data.count;
+                })
+                .catch(error => console.error('Error fetching connection count:', error));
+        }
+
+        // Open modal with image and detections
+        function openModal(filename) {
+            const modal = document.getElementById('imageModal');
+            const modalImage = document.getElementById('modalImage');
+            const canvas = document.getElementById('detectionCanvas');
+            const modalTitle = document.getElementById('modalTitle');
+            const detectionInfo = document.getElementById('detectionInfo');
+            
+            // Clear previous canvas and onload handler immediately
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            canvas.style.display = 'none';
+            modalImage.onload = null; // Clear previous onload handler
+            
+            // Clear detection info
+            detectionInfo.innerHTML = '';
+            
+            modalTitle.textContent = filename;
+            
+            // Show modal
+            modal.style.display = 'flex';
+            
+            // Load detection data first
+            fetch(`/detection/${filename}`)
+                .then(response => response.json())
+                .then(data => {
+                    // Store the current filename to prevent race conditions
+                    const currentFilename = filename;
+                    
+                    if (data.count > 0) {
+                        detectionInfo.innerHTML = `<span class="detection-badge">${data.count} object${data.count > 1 ? 's' : ''} detected</span>`;
+                        
+                        // Set up image load handler
+                        modalImage.onload = function() {
+                            // Only draw if we're still showing the same image
+                            if (modalTitle.textContent === currentFilename) {
+                                drawDetections(modalImage, canvas, data.detections);
+                            }
+                        };
+                        
+                        // Set image source AFTER setting up the handler
+                        modalImage.src = `/captures/${filename}`;
+                        
+                        // If image is already cached and loaded, draw immediately
+                        if (modalImage.complete && modalImage.naturalHeight !== 0) {
+                            drawDetections(modalImage, canvas, data.detections);
+                        }
+                    } else {
+                        detectionInfo.innerHTML = '<span class="no-detection">No objects detected</span>';
+                        canvas.style.display = 'none';
+                        modalImage.src = `/captures/${filename}`;
+                    }
+                })
+                .catch(error => {
+                    console.error('Error loading detections:', error);
+                    detectionInfo.innerHTML = '';
+                    canvas.style.display = 'none';
+                    modalImage.src = `/captures/${filename}`;
+                });
+        }
+
+        // Draw bounding boxes and labels on canvas
+        function drawDetections(image, canvas, detections) {
+            const ctx = canvas.getContext('2d');
+            
+            // Set canvas size to match image
+            canvas.width = image.naturalWidth;
+            canvas.height = image.naturalHeight;
+            canvas.style.display = 'block';
+            
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Calculate scale factor for text size (relative to canvas size)
+            const scaleFactor = Math.min(canvas.width, canvas.height) / 640;
+            const fontSize = Math.max(12, Math.floor(14 * scaleFactor));
+            const lineWidth = Math.max(2, Math.floor(3 * scaleFactor));
+            
+            // Draw each detection
+            detections.forEach((det, index) => {
+                const bbox = det.bbox;
+                const width = bbox.x2 - bbox.x1;
+                const height = bbox.y2 - bbox.y1;
+                
+                // Choose color based on index
+                const colors = ['#00ff00', '#ff0000', '#0000ff', '#ffff00', '#ff00ff', '#00ffff'];
+                const color = colors[index % colors.length];
+                
+                // Draw bounding box
+                ctx.strokeStyle = color;
+                ctx.lineWidth = lineWidth;
+                ctx.strokeRect(bbox.x1, bbox.y1, width, height);
+                
+                // Draw label INSIDE the box at the top
+                const label = `${det.class} ${(det.confidence * 100).toFixed(0)}%`;
+                ctx.font = `bold ${fontSize}px Arial`;
+                const textMetrics = ctx.measureText(label);
+                const textHeight = fontSize + 4;
+                const padding = 5;
+                
+                // Position label inside the box at the top
+                ctx.fillStyle = color;
+                ctx.fillRect(bbox.x1 + lineWidth, bbox.y1 + lineWidth, textMetrics.width + padding * 2, textHeight);
+                
+                // Draw label text
+                ctx.fillStyle = '#000';
+                ctx.fillText(label, bbox.x1 + lineWidth + padding, bbox.y1 + lineWidth + fontSize);
+            });
+        }
+
+        // Close modal
+        function closeModal() {
+            const modal = document.getElementById('imageModal');
+            modal.style.display = 'none';
+            
+            // Clear canvas
+            const canvas = document.getElementById('detectionCanvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('imageModal');
+            if (event.target === modal) {
+                closeModal();
+            }
+        }
+
+        // Close modal with Escape key
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                closeModal();
+            }
+        });
+
+        // Load captures
+        function loadCaptures() {
+            fetch('/captures_list')
+                .then(response => response.json())
+                .then(data => {
+                    const grid = document.getElementById('captures-grid');
+                    
+                    if (data.captures.length === 0) {
+                        grid.innerHTML = '<p class="no-captures">No motion captures yet</p>';
+                        return;
+                    }
+
+                    grid.innerHTML = '';
+                    data.captures.forEach(filename => {
+                        const item = document.createElement('div');
+                        item.className = 'capture-item';
+                        item.onclick = () => openModal(filename);
+                        item.style.cursor = 'pointer';
+                        
+                        const img = document.createElement('img');
+                        img.src = `/captures/${filename}`;
+                        img.alt = filename;
+                        img.className = 'capture-thumbnail';
+                        
+                        const label = document.createElement('div');
+                        label.className = 'capture-label';
+                        label.textContent = filename;
+                        
+                        item.appendChild(img);
+                        item.appendChild(label);
+                        grid.appendChild(item);
+                    });
+                })
+                .catch(error => {
+                    console.error('Error loading captures:', error);
+                    document.getElementById('captures-grid').innerHTML = 
+                        '<p class="error">Error loading captures</p>';
+                });
+        }
+
+        // Refresh captures manually
+        function refreshCaptures() {
+            loadCaptures();
+        }
+
+        // Initialize
+        updateConnectionCount();
+        loadCaptures();
+
+        // Update connection count every 3 seconds
+        setInterval(updateConnectionCount, 3000);
+
+        // Refresh captures every 15 seconds
+        setInterval(loadCaptures, 15000);
+    </script>
+</body>
+</html>
+

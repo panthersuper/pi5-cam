@@ -1,0 +1,31 @@
+[Unit]
+Description=Camera Streaming App with Motion Detection
+After=network.target
+
+[Service]
+Type=simple
+User=pwz
+Group=pwz
+WorkingDirectory=/home/pwz/Documents/camera
+Environment="PATH=/home/pwz/Documents/camera/venv/bin:/usr/local/bin:/usr/bin:/bin"
+ExecStart=/home/pwz/Documents/camera/venv/bin/python3 /home/pwz/Documents/camera/app.py
+
+# Restart configuration
+Restart=always
+RestartSec=10
+
+# Restart on failure, but also on abnormal exit
+# This ensures the service restarts even if it crashes
+StartLimitInterval=200
+StartLimitBurst=5
+
+# Security and resource limits
+StandardOutput=append:/home/pwz/Documents/camera/logs/app.log
+StandardError=append:/home/pwz/Documents/camera/logs/app.log
+
+# Nice level for CPU priority (lower = higher priority, range: -20 to 19)
+Nice=0
+
+[Install]
+WantedBy=multi-user.target
+

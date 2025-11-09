@@ -1,0 +1,15 @@
+[Unit]
+Description=Hourly Camera Image Capture Timer
+# Timer continues even if camera-stream.service fails
+
+[Timer]
+# Run every hour, on the hour
+OnCalendar=hourly
+# Run 1 minute after boot as well
+OnBootSec=1min
+# If system was off when timer should have triggered, run it when system comes back up
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+

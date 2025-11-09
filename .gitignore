@@ -1,0 +1,44 @@
+# Virtual Environment
+venv/
+env/
+ENV/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Captured Images - ignore entire captures directory
+captures/
+!captures/.gitkeep
+
+# SSL Certificates - NEVER commit these!
+cert.pem
+key.pem
+*.pem
+
+# Logs - contain runtime information
+logs/
+*.log
+!logs/.gitkeep
+
+# Model files - too large for git
+*.pt
+*.onnx
+*.weights
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test images
+test_capture.jpg
+

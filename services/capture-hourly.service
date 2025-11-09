@@ -1,0 +1,22 @@
+[Unit]
+Description=Hourly Camera Image Capture
+After=network.target
+
+[Service]
+Type=oneshot
+User=pwz
+Group=pwz
+WorkingDirectory=/home/pwz/Documents/camera
+Environment="PATH=/home/pwz/Documents/camera/venv/bin:/usr/local/bin:/usr/bin:/bin"
+ExecStart=/home/pwz/Documents/camera/venv/bin/python3 /home/pwz/Documents/camera/scripts/capture-hourly.py
+
+# Timeout after 45 seconds (camera should timeout at 30, this gives buffer)
+TimeoutStartSec=45
+
+# Logging
+StandardOutput=append:/home/pwz/Documents/camera/logs/hourly-capture.log
+StandardError=append:/home/pwz/Documents/camera/logs/hourly-capture.log
+
+# If this fails, don't affect other services
+# The timer will try again at the next interval
+
